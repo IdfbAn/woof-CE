@@ -1,0 +1,56 @@
+name: ForkyPuppy
+
+on:
+  workflow_dispatch:
+    branches:
+      - main
+    inputs:
+      release:
+        type: boolean
+        description: 'Upload release'
+        required: true
+        default: true
+
+jobs:
+  x86_64:
+    uses: puppylinux-woof-CE/woof-CE/.github/workflows/build.yml@testing
+    with:
+      repo: puppylinux-woof-CE/woof-CE
+      ref: testing
+      runner: ubuntu-22.04
+      name: 'Forky Puppy'
+      version: '12.0'
+      arch: x86_64
+      compat-distro: debian
+      compat-distro-version: forky
+      kernel: 'debian-forky'
+      prefix: forkypuppy
+      artifact: ForkyPuppy-${{ github.run_number }}
+      retention: 1
+
+  upload64:
+    needs: x86_64
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Get current date
+        id: version
+        run: echo "builddate=$(date +'%y%m%d')" >> $GITHUB_OUTPUT
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ForkyPuppy-${{ github.run_number }}
+          path: .
+      - name: Generate SHA512 checksums
+        run: |
+          find . -type f -name '*.sfs' -exec sha512sum {} \; > SHA512checksums.txt
+          find . -type f -name '*.iso' -exec sha512sum {} \; >> SHA512checksums.txt
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ForkyPuppy
+          tag_name: ForkyPuppy/release-${{ steps.version.outputs.builddate }}
+          fail_on_unmatched_files: true
+          files: |
+            *.iso
+            *.sfs
+            SHA512checksums.txt
